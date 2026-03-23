@@ -16,7 +16,9 @@ import (
 	enumsspb "go.temporal.io/server/api/enums/v1"
 	persistencespb "go.temporal.io/server/api/persistence/v1"
 	"go.temporal.io/server/common"
+	"go.temporal.io/server/common/api"
 	"go.temporal.io/server/common/archiver"
+	"go.temporal.io/server/common/authorization"
 	"go.temporal.io/server/common/archiver/provider"
 	"go.temporal.io/server/common/clock"
 	"go.temporal.io/server/common/cluster"
@@ -45,6 +47,7 @@ type (
 		archiverProvider       provider.ArchiverProvider
 		timeSource             clock.TimeSource
 		config                 *Config
+		authorizer             authorization.Authorizer
 	}
 )
 
@@ -72,6 +75,7 @@ func newNamespaceHandler(
 	archiverProvider provider.ArchiverProvider,
 	timeSource clock.TimeSource,
 	config *Config,
+	authorizer authorization.Authorizer,
 ) *namespaceHandler {
 	return &namespaceHandler{
 		logger:                 logger,
@@ -83,6 +87,7 @@ func newNamespaceHandler(
 		archiverProvider:       archiverProvider,
 		timeSource:             timeSource,
 		config:                 config,
+		authorizer:             authorizer,
 	}
 }
 
@@ -301,6 +306,24 @@ func (d *namespaceHandler) ListNamespaces(
 				namespace.Namespace.Config,
 				namespace.Namespace.ReplicationConfig)
 		namespaces = append(namespaces, desc)
+	}
+
+	// Filter namespaces based on caller's permissions via the authorizer.
+	// Each namespace is checked as if the caller were calling DescribeNamespace on it.
+	if d.authorizer != nil {
+		claims, _ := ctx.Value(authorization.MappedClaims).(*authorization.Claims)
+		filtered := make([]*workflowservice.DescribeNamespaceResponse, 0, len(namespaces))
+		for _, ns := range namespaces {
+			target := &authorization.CallTarget{
+				APIName:   api.WorkflowServicePrefix + "DescribeNamespace",
+				Namespace: ns.NamespaceInfo.Name,
+			}
+			result, err := d.authorizer.Authorize(ctx, claims, target)
+			if err == nil && result.Decision == authorization.DecisionAllow {
+				filtered = append(filtered, ns)
+			}
+		}
+		namespaces = filtered
 	}
 
 	response := &workflowservice.ListNamespacesResponse{

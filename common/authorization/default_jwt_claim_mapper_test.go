@@ -305,6 +305,9 @@ func (s *defaultClaimMapperSuite) TestIgnoreAudience() {
 	s.NoError(err)
 }
 
+// TestExtensionsContainRawJWTClaims was moved to opa_claim_mapper_test.go.
+// The default JWT claim mapper does not set Extensions; the OPA claim mapper does.
+
 func (s *defaultClaimMapperSuite) testGetClaimMapperFromConfig(name string, valid bool, cmType reflect.Type) {
 
 	cfg := config.Authorization{}

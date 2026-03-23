@@ -268,6 +268,20 @@ global:
         permissionsRegex: {{ default "" (env "TEMPORAL_JWT_PERMISSIONS_REGEX") }}
         authorizer: {{ default "" (env "TEMPORAL_AUTH_AUTHORIZER") }}
         claimMapper: {{ default "" (env "TEMPORAL_AUTH_CLAIM_MAPPER") }}
+        opa:
+            policyDir: {{ default "" (env "TEMPORAL_OPA_POLICY_DIR") }}
+            policyInline: {{ default "" (env "TEMPORAL_OPA_POLICY_INLINE") }}
+            query: {{ default "" (env "TEMPORAL_OPA_QUERY") }}
+            {{- with env "TEMPORAL_OPA_JWT_CLAIM_NAMES" }}
+            jwtClaimNames: {{ range splitList "," . }}
+                - {{ trim . }}
+            {{- end }}
+            {{- end }}
+            {{- with env "TEMPORAL_OPA_TLS_CERT_FIELDS" }}
+            tlsCertFields: {{ range splitList "," . }}
+                - {{ trim . }}
+            {{- end }}
+            {{- end }}
 
 {{- $temporalGrpcPort := default "7233" (env "FRONTEND_GRPC_PORT") }}
 {{- $temporalHTTPPort := default "7243" (env "FRONTEND_HTTP_PORT") }}

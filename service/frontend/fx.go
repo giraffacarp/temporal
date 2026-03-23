@@ -820,6 +820,7 @@ func HandlerProvider(
 	activityHandler activity.FrontendHandler,
 	registry *chasm.Registry,
 	frontendServiceResolver membership.ServiceResolver,
+	authorizer authorization.Authorizer,
 ) Handler {
 	workerDeploymentReadRateLimiter := configs.NewGlobalNamespaceRateLimiter(
 		frontendServiceResolver,
@@ -856,6 +857,7 @@ func HandlerProvider(
 		activityHandler,
 		registry,
 		workerDeploymentReadRateLimiter,
+		authorizer,
 	)
 	return wfHandler
 }

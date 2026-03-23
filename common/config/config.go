@@ -630,7 +630,7 @@ type (
 		// Regular expression to parse permissions claim value. The regex should contain named groups "namespace" and "role", for example
 		// `^(?P<role>\w+):(?P<namespace>\w+)$` will match `admin:default` and extract `default` as namespace and `admin` as role.
 		PermissionsRegex string `yaml:"permissionsRegex"`
-		// Empty string for noopAuthorizer or "default" for defaultAuthorizer
+		// Empty string for noopAuthorizer, "default" for defaultAuthorizer, or "opa" for OPA-based authorizer
 		Authorizer string `yaml:"authorizer"`
 		// Empty string for noopClaimMapper or "default" for defaultJWTClaimMapper
 		ClaimMapper string `yaml:"claimMapper"`
@@ -640,6 +640,26 @@ type (
 		AuthExtraHeaderName string `yaml:"authExtraHeaderName"`
 		// JWT audience for validating tokens
 		Audience string `yaml:"audience"`
+		// OPA configuration, used when Authorizer is set to "opa"
+		OPA OPAConfig `yaml:"opa"`
+	}
+
+	// OPAConfig contains configuration for the OPA-based authorizer.
+	OPAConfig struct {
+		// PolicyDir is a directory containing .rego policy files to load.
+		// If empty, PolicyInline is used. If both are empty, a built-in default policy is used.
+		PolicyDir string `yaml:"policyDir"`
+		// PolicyInline is raw Rego policy text. Used when PolicyDir is empty.
+		PolicyInline string `yaml:"policyInline"`
+		// Query is the Rego query expression to evaluate. Defaults to "data.temporal.authz.allow".
+		Query string `yaml:"query"`
+		// JWTClaimNames is a list of JWT claim names to extract and pass to OPA via Claims.Extensions.
+		// Defaults to ["groups", "email", "permissions"].
+		JWTClaimNames []string `yaml:"jwtClaimNames"`
+		// TLSCertFields is a list of x.509 DN fields to extract from mTLS client certificates.
+		// Valid values: cn, serial_number, org, ou, country, province, locality, street_address, postal_code, dn.
+		// Defaults to all fields.
+		TLSCertFields []string `yaml:"tlsCertFields"`
 	}
 
 	// @@@SNIPSTART temporal-common-service-config-jwtkeyprovider

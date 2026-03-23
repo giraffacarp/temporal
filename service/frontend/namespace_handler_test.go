@@ -17,6 +17,7 @@ import (
 	"go.temporal.io/api/workflowservice/v1"
 	persistencespb "go.temporal.io/server/api/persistence/v1"
 	"go.temporal.io/server/common/archiver"
+	"go.temporal.io/server/common/authorization"
 	"go.temporal.io/server/common/archiver/provider"
 	"go.temporal.io/server/common/clock"
 	"go.temporal.io/server/common/cluster"
@@ -93,6 +94,7 @@ func (s *namespaceHandlerCommonSuite) SetupTest() {
 		s.mockArchiverProvider,
 		s.fakeClock,
 		s.config,
+		nil, // no authorizer by default
 	)
 }
 
@@ -1954,4 +1956,88 @@ func (s *namespaceHandlerCommonSuite) TestWorkflowRuleEviction() {
 
 func (s *namespaceHandlerCommonSuite) getRandomNamespace() string {
 	return "namespace" + uuid.NewString()
+}
+
+func (s *namespaceHandlerCommonSuite) TestListNamespace_FilteredByAuthorizer() {
+	ns1Name := "ns-allowed"
+	ns2Name := "ns-denied"
+
+	ns1 := &persistencespb.NamespaceDetail{
+		Info:              &persistencespb.NamespaceInfo{Id: uuid.NewString(), State: enumspb.NAMESPACE_STATE_REGISTERED, Name: ns1Name},
+		Config:            &persistencespb.NamespaceConfig{Retention: durationpb.New(24 * time.Hour)},
+		ReplicationConfig: &persistencespb.NamespaceReplicationConfig{ActiveClusterName: "cluster1", Clusters: []string{"cluster1"}},
+	}
+	ns2 := &persistencespb.NamespaceDetail{
+		Info:              &persistencespb.NamespaceInfo{Id: uuid.NewString(), State: enumspb.NAMESPACE_STATE_REGISTERED, Name: ns2Name},
+		Config:            &persistencespb.NamespaceConfig{Retention: durationpb.New(24 * time.Hour)},
+		ReplicationConfig: &persistencespb.NamespaceReplicationConfig{ActiveClusterName: "cluster1", Clusters: []string{"cluster1"}},
+	}
+
+	s.mockMetadataMgr.EXPECT().ListNamespaces(gomock.Any(), gomock.Any()).Return(
+		&persistence.ListNamespacesResponse{
+			Namespaces: []*persistence.GetNamespaceResponse{
+				{Namespace: ns1},
+				{Namespace: ns2},
+			},
+		}, nil,
+	)
+
+	// Create a mock authorizer that allows ns-allowed but denies ns-denied
+	mockAuth := authorization.NewMockAuthorizer(s.controller)
+	mockAuth.EXPECT().Authorize(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, _ *authorization.Claims, target *authorization.CallTarget) (authorization.Result, error) {
+			if target.Namespace == ns1Name {
+				return authorization.Result{Decision: authorization.DecisionAllow}, nil
+			}
+			return authorization.Result{Decision: authorization.DecisionDeny}, nil
+		},
+	).AnyTimes()
+
+	// Create handler with mock authorizer
+	handler := newNamespaceHandler(
+		s.handler.logger,
+		s.mockMetadataMgr,
+		s.mockClusterMetadata,
+		s.mockNamespaceReplicator,
+		s.archivalMetadata,
+		s.mockArchiverProvider,
+		s.fakeClock,
+		s.config,
+		mockAuth,
+	)
+
+	resp, err := handler.ListNamespaces(context.Background(), &workflowservice.ListNamespacesRequest{})
+	s.NoError(err)
+	s.Len(resp.Namespaces, 1)
+	s.Equal(ns1Name, resp.Namespaces[0].NamespaceInfo.Name)
+}
+
+func (s *namespaceHandlerCommonSuite) TestListNamespace_NilAuthorizerSeesAll() {
+	ns1Name := s.getRandomNamespace()
+	ns2Name := s.getRandomNamespace()
+
+	ns1 := &persistencespb.NamespaceDetail{
+		Info:              &persistencespb.NamespaceInfo{Id: uuid.NewString(), State: enumspb.NAMESPACE_STATE_REGISTERED, Name: ns1Name},
+		Config:            &persistencespb.NamespaceConfig{Retention: durationpb.New(24 * time.Hour)},
+		ReplicationConfig: &persistencespb.NamespaceReplicationConfig{ActiveClusterName: "cluster1", Clusters: []string{"cluster1"}},
+	}
+	ns2 := &persistencespb.NamespaceDetail{
+		Info:              &persistencespb.NamespaceInfo{Id: uuid.NewString(), State: enumspb.NAMESPACE_STATE_REGISTERED, Name: ns2Name},
+		Config:            &persistencespb.NamespaceConfig{Retention: durationpb.New(24 * time.Hour)},
+		ReplicationConfig: &persistencespb.NamespaceReplicationConfig{ActiveClusterName: "cluster1", Clusters: []string{"cluster1"}},
+	}
+
+	s.mockMetadataMgr.EXPECT().ListNamespaces(gomock.Any(), gomock.Any()).Return(
+		&persistence.ListNamespacesResponse{
+			Namespaces: []*persistence.GetNamespaceResponse{
+				{Namespace: ns1},
+				{Namespace: ns2},
+			},
+		}, nil,
+	)
+
+	// Default handler has nil authorizer — should return all namespaces
+	resp, err := s.handler.ListNamespaces(context.Background(), &workflowservice.ListNamespacesRequest{})
+	s.NoError(err)
+	s.Len(resp.Namespaces, 2)
 }
