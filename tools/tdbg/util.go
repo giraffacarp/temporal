@@ -14,6 +14,7 @@ import (
 
 	"github.com/fatih/color"
 	"github.com/olekukonko/tablewriter"
+	"github.com/olekukonko/tablewriter/tw"
 	"github.com/urfave/cli/v2"
 	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/server/chasm"
@@ -262,11 +263,22 @@ func printTable(items []any, writer io.Writer) error {
 		}
 	}
 
-	table := tablewriter.NewWriter(writer)
-	table.SetBorder(false)
-	table.SetColumnSeparator("|")
-	table.SetHeader(fields)
-	table.SetHeaderLine(false)
+	table := tablewriter.NewTable(writer,
+		tablewriter.WithHeader(fields),
+		tablewriter.WithRendition(tw.Rendition{
+			Borders: tw.Border{
+				Left:   tw.Off,
+				Right:  tw.Off,
+				Top:    tw.Off,
+				Bottom: tw.Off,
+			},
+			Settings: tw.Settings{
+				Lines: tw.Lines{
+					ShowHeaderLine: tw.Off,
+				},
+			},
+		}),
+	)
 	for i := range items {
 		item := reflect.ValueOf(items[i])
 		for item.Type().Kind() == reflect.Ptr {
@@ -280,7 +292,7 @@ func printTable(items []any, writer io.Writer) error {
 		table.Append(columns)
 	}
 	table.Render()
-	table.ClearRows()
+	table.Reset()
 
 	return nil
 }
