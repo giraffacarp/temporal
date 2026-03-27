@@ -1,0 +1,81 @@
+# Temporal Helm Chart v1.0.0-rc.3 - minikube integration test values
+
+shims:
+  dockerize: false
+  elasticsearchTool: false
+
+server:
+  image:
+    repository: oci.dev.registry.nimbusplane.io/mercury/oci-images/temporal-server
+    tag: "v1.29.4"
+    pullPolicy: Never
+  replicaCount: 1
+  securityContext:
+    fsGroup: 1000
+    runAsUser: 1000
+  config:
+    logLevel: "info"
+    namespaces:
+      create: false
+    persistence:
+      numHistoryShards: 4
+      datastores:
+        default:
+          sql:
+            pluginName: postgres12
+            driverName: postgres12
+            databaseName: temporal
+            connectAddr: "temporal-postgresql.temporal.svc.cluster.local:5432"
+            connectProtocol: "tcp"
+            user: temporal
+            password: temporal
+            maxConns: 5
+            maxIdleConns: 5
+            maxConnLifetime: "1h"
+        visibility:
+          sql:
+            pluginName: postgres12
+            driverName: postgres12
+            databaseName: temporal_visibility
+            connectAddr: "temporal-postgresql.temporal.svc.cluster.local:5432"
+            connectProtocol: "tcp"
+            user: temporal
+            password: temporal
+            maxConns: 5
+            maxIdleConns: 5
+            maxConnLifetime: "1h"
+    authorization:
+      jwtKeyProvider:
+        keySourceURIs:
+          - http://jwks-server.temporal.svc.cluster.local/jwks.json
+        refreshInterval: "1m"
+      permissionsClaimName: "permissions"
+      authorizer: opa
+      claimMapper: opa
+  additionalEnv:
+    - name: TEMPORAL_OPA_POLICY_DIR
+      value: /etc/temporal/opa
+  additionalVolumes:
+    - name: opa-policies
+      configMap:
+        name: temporal-opa-policies
+  additionalVolumeMounts:
+    - name: opa-policies
+      mountPath: /etc/temporal/opa
+      readOnly: true
+  internal-frontend:
+    enabled: true
+
+web:
+  enabled: true
+  image:
+    repository: dhi.io/temporalio-ui
+    tag: "2.48"
+    pullPolicy: Never
+
+admintools:
+  enabled: true
+  image:
+    repository: dhi.io/temporalio-admin-tools
+    tag: "1.29"
+    pullPolicy: Never

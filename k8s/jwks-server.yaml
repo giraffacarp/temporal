@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jwks-server
+  namespace: temporal
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: jwks-server
+  template:
+    metadata:
+      labels:
+        app: jwks-server
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:alpine
+          ports:
+            - containerPort: 80
+          volumeMounts:
+            - name: jwks
+              mountPath: /usr/share/nginx/html/jwks.json
+              subPath: jwks.json
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /jwks.json
+              port: 80
+            initialDelaySeconds: 2
+            periodSeconds: 5
+      volumes:
+        - name: jwks
+          configMap:
+            name: jwks-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jwks-server
+  namespace: temporal
+spec:
+  selector:
+    app: jwks-server
+  ports:
+    - port: 80
+      targetPort: 80

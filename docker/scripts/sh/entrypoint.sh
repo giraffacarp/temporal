@@ -1,16 +1,20 @@
 #!/bin/sh
-# pipefail is included in alpine
-# shellcheck disable=SC3040
-set -eu -o pipefail
+set -eu
 
-# Resolve hostname to IP address for binding if not already set (supports both IPv4 and IPv6)
-: "${BIND_ON_IP:=$(getent hosts "$(hostname)" | awk '{print $1;}')}"
-export BIND_ON_IP
-
-# If binding to wildcard address (0.0.0.0 or ::0), set broadcast address if not already set
-if [ "${BIND_ON_IP}" = "0.0.0.0" ] || [ "${BIND_ON_IP}" = "::0" ]; then
-    : "${TEMPORAL_BROADCAST_ADDRESS:=$(getent hosts "$(hostname)" | awk '{print $1;}')}"
-    export TEMPORAL_BROADCAST_ADDRESS
+# Compat shim: translate TEMPORAL_SERVER_CONFIG_FILE_PATH (v1.30+ chart) into
+# TEMPORAL_ROOT + TEMPORAL_CONFIG_DIR + TEMPORAL_ENVIRONMENT (v1.29 server).
+if [ -n "${TEMPORAL_SERVER_CONFIG_FILE_PATH:-}" ]; then
+    config_dir=$(dirname "$TEMPORAL_SERVER_CONFIG_FILE_PATH")
+    config_file=$(basename "$TEMPORAL_SERVER_CONFIG_FILE_PATH" .yaml)
+    export TEMPORAL_ROOT=""
+    export TEMPORAL_CONFIG_DIR="$config_dir"
+    export TEMPORAL_ENVIRONMENT="$config_file"
 fi
 
-exec temporal-server start 
+# Build --service flags from SERVICES or TEMPORAL_SERVICES env var
+SERVICE_FLAGS=""
+for svc in $(echo "${SERVICES:-${TEMPORAL_SERVICES:-}}" | tr ',' ' '); do
+    SERVICE_FLAGS="$SERVICE_FLAGS --service=$svc"
+done
+
+exec temporal-server start $SERVICE_FLAGS

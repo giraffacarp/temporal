@@ -1,0 +1,134 @@
+version: "3"
+
+vars:
+  PROFILE: temporal-test
+  NAMESPACE: temporal
+  CHART_VERSION: 1.0.0-rc.3
+  SERVER_IMAGE: oci.dev.registry.nimbusplane.io/mercury/oci-images/temporal-server
+  SERVER_TAG: v1.29.4
+  ADMIN_IMAGE: dhi.io/temporalio-admin-tools:1.29
+  UI_IMAGE: dhi.io/temporalio-ui:2.48
+  KUBECONTEXT: "{{.PROFILE}}"
+
+tasks:
+  default:
+    desc: Full pipeline - build, deploy to minikube, test
+    cmds:
+      - task: build
+      - task: test:unit
+      - task: minikube:start
+      - task: minikube:load-images
+      - task: deploy
+      - task: test:integration
+
+  build:
+    desc: Build server binary and Docker image
+    cmds:
+      - CGO_ENABLED=0 GOOS=linux GOARCH=amd64 make temporal-server
+      - mkdir -p docker/build/amd64
+      - cp temporal-server docker/build/amd64/temporal-server
+      - docker buildx build --no-cache --platform linux/amd64
+          -f docker/targets/server.Dockerfile
+          -t {{.SERVER_IMAGE}}:{{.SERVER_TAG}} --load docker/
+    sources:
+      - cmd/server/**/*.go
+      - common/**/*.go
+      - service/**/*.go
+      - go.mod
+      - go.sum
+
+  test:unit:
+    desc: Run OPA authorization unit tests
+    cmds:
+      - go test ./common/authorization/... -v -count=1
+
+  minikube:start:
+    desc: Start minikube cluster
+    cmds:
+      - minikube start --profile {{.PROFILE}}
+    status:
+      - minikube status --profile {{.PROFILE}}
+
+  minikube:load-images:
+    desc: Load Docker images into minikube
+    deps: [minikube:start]
+    cmds:
+      - minikube image load {{.SERVER_IMAGE}}:{{.SERVER_TAG}} --profile {{.PROFILE}}
+      - minikube image load {{.ADMIN_IMAGE}} --profile {{.PROFILE}}
+      - minikube image load {{.UI_IMAGE}} --profile {{.PROFILE}}
+
+  deploy:
+    desc: Deploy Temporal to minikube with OPA auth
+    deps: [minikube:start]
+    cmds:
+      - task: deploy:namespace
+      - task: deploy:tokens
+      - task: deploy:infra
+      - task: deploy:temporal
+
+  deploy:namespace:
+    desc: Create Kubernetes namespace
+    cmds:
+      - kubectl create namespace {{.NAMESPACE}} --context {{.KUBECONTEXT}} --dry-run=client -o yaml | kubectl apply -f - --context {{.KUBECONTEXT}}
+    internal: true
+
+  deploy:tokens:
+    desc: Generate JWT tokens and deploy JWKS server
+    cmds:
+      - go run ././test/generate-test-tokens test/tokens
+      - kubectl create configmap jwks-data
+          --from-file=jwks.json=test/tokens/jwks.json
+          -n {{.NAMESPACE}} --context {{.KUBECONTEXT}}
+          --dry-run=client -o yaml | kubectl apply -f - --context {{.KUBECONTEXT}}
+      - kubectl apply -f k8s/jwks-server.yaml --context {{.KUBECONTEXT}}
+      - kubectl rollout status deployment/jwks-server -n {{.NAMESPACE}} --context {{.KUBECONTEXT}} --timeout=60s
+    internal: true
+
+  deploy:infra:
+    desc: Deploy PostgreSQL and OPA policies
+    cmds:
+      - kubectl apply -f k8s/postgresql.yaml --context {{.KUBECONTEXT}}
+      - kubectl create configmap temporal-opa-policies
+          --from-file=test/opa/
+          -n {{.NAMESPACE}} --context {{.KUBECONTEXT}}
+          --dry-run=client -o yaml | kubectl apply -f - --context {{.KUBECONTEXT}}
+      - kubectl rollout status deployment/temporal-postgresql -n {{.NAMESPACE}} --context {{.KUBECONTEXT}} --timeout=60s
+    internal: true
+
+  deploy:temporal:
+    desc: Install Temporal via Helm chart
+    cmds:
+      - helm upgrade --install temporal temporal/temporal
+          --version {{.CHART_VERSION}} --devel
+          -n {{.NAMESPACE}} --kube-context {{.KUBECONTEXT}}
+          -f k8s/minikube-values.yaml
+          --wait --timeout 5m
+    internal: true
+
+  test:integration:
+    desc: Run OPA auth integration tests against minikube
+    cmds:
+      - defer: { task: test:integration:cleanup }
+      - kubectl rollout status deployment/temporal-frontend -n {{.NAMESPACE}} --context {{.KUBECONTEXT}} --timeout=120s
+      - task: test:integration:port-forward
+      - sleep 5
+      - KUBE_CONTEXT={{.KUBECONTEXT}} KUBE_NAMESPACE={{.NAMESPACE}} bash test/test-opa-auth.sh
+
+  test:integration:port-forward:
+    desc: Port-forward frontend service
+    cmds:
+      - kubectl port-forward svc/temporal-frontend 7233:7233 -n {{.NAMESPACE}} --context {{.KUBECONTEXT}} &
+      - echo $! > /tmp/temporal-port-forward.pid
+    internal: true
+
+  test:integration:cleanup:
+    desc: Stop port-forward
+    cmds:
+      - kill $(cat /tmp/temporal-port-forward.pid) 2>/dev/null || true
+      - rm -f /tmp/temporal-port-forward.pid
+    internal: true
+
+  clean:
+    desc: Delete minikube cluster
+    cmds:
+      - minikube delete --profile {{.PROFILE}}
