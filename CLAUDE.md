@@ -2,18 +2,19 @@
 
 ## Building a new temporal-server image
 
-When asked to build a new image for a given upstream version (e.g. `v1.29.4`):
+When asked to build a new image for a given upstream version (e.g. `v1.31.0`):
 
 ### 1. Create branch from upstream tag
-If a `.1` patch exists with CVE fixes (e.g. `v1.29.4.1`), prefer that as the base:
+If a `.1` patch exists with CVE fixes (e.g. `v1.29.4.1`), prefer that as the base. Otherwise use the plain tag:
 ```
 git checkout -b mercury/v<VERSION> v<VERSION>.1  # or v<VERSION> if no .1 exists
 ```
 
 ### 2. Cherry-pick mercury patches (in order)
-1. `fbf3a644a` — **feat: add OPA authorizer and mapper** (resolve go.mod conflicts by keeping HEAD, then add `github.com/open-policy-agent/opa` dependency, then `go mod tidy`. Move `docker/build/temporal/schema` out of repo root temporarily if `go mod tidy` fails due to stale schema files.)
+1. `fbf3a644a` — **feat: add OPA authorizer and mapper** (resolve go.mod conflicts by keeping HEAD, then add `github.com/open-policy-agent/opa` dependency, then `go mod tidy`. Move `docker/build/temporal/schema` out of repo root temporarily if `go mod tidy` fails due to stale schema files. Frontend `fx.go` / `workflow_handler.go` may also conflict on function-signature parameters — keep BOTH the upstream additions and `authorizer authorization.Authorizer`.)
 2. `a7770910c` — **fix: update tdbg to use tablewriter v1.1.0 API** (needed because go mod tidy pulls tablewriter v1.1.0 which has a different API)
-3. `05ba01e19` — **feat: add build/test infrastructure** (Taskfile, Dockerfile, entrypoint, k8s manifests, OPA test suite)
+3. `05ba01e19` — **feat: add build/test infrastructure** (Taskfile, Dockerfile, entrypoint, k8s manifests, generic OPA test suite). The `docker/targets/server.Dockerfile` will conflict — take the mercury (`dhi.io/debian-base:trixie`) side.
+4. `6fd79c613` — **docs: add mercury OPA policy + corporate-JWT test infra** (CLAUDE.md, Makefile -trimpath, mercury rego policy + 36-test suite, mercury token generator, mercury minikube values). `common/authorization/interceptor.go` may conflict — keep HEAD's 2-value `return nil, errUnauthorized` form.
 
 ### 3. Build and test with Taskfile
 The full pipeline is automated via `task` (go-task):
@@ -39,7 +40,7 @@ docker buildx build --no-cache --platform linux/amd64 \
 ```
 docker push <REGISTRY>/temporal-server:<VERSION>
 ```
-Note: image tags use `1.29.4` (no `v` prefix).
+Note: image tags in `docker push` may use either `v1.31.0` (matching the git tag, as in `Taskfile.yml`'s `SERVER_TAG`) or `1.31.0` (no `v` prefix). The k8s values files (`k8s/minikube-values*.yaml`) currently use `v1.31.0`. Stay consistent with whichever the registry expects per environment.
 
 ## Key details
 
@@ -131,9 +132,9 @@ Temporal requires two PostgreSQL databases: `temporal` (execution data) and `tem
 
 ## Helm chart
 
-- **Chart**: `temporal/temporal` v1.0.0-rc.3 (`--devel` flag required)
+- **Chart**: `temporal/temporal` v1.2.0
 - **Internal-frontend**: enabled via `server.internal-frontend.enabled: true` (NOT `server.services.internal-frontend.enabled`)
-- **Admin-tools image**: `dhi.io/temporalio-admin-tools:1.29` (upstream, not custom-built)
+- **Admin-tools image**: `dhi.io/temporalio-admin-tools:1.31` (upstream, not custom-built)
 - **UI image**: `dhi.io/temporalio-ui:2.48` (upstream)
 - **Minikube values**: `k8s/minikube-values.yaml` (default), `k8s/minikube-values-mercury.yaml` (corporate JWT)
 

@@ -83,8 +83,22 @@ allow if {
 	input.target.method_name in {"GetNexusEndpoint", "ListNexusEndpoints"}
 }
 
-# TODO: Worker / application access
-# When service principals (workers) need direct API access, add rules here.
+# Application (worker) role + matching space role -> read/write on namespace
+allow if {
+	is_user_request
+	"application" in input.caller.extensions.roles
+	input.target.scope == "namespace"
+	input.target.access != "admin"
+	app_namespace_allowed
+}
+
+# Application (worker) role -> cluster-scoped reads
+allow if {
+	is_user_request
+	"application" in input.caller.extensions.roles
+	input.target.scope == "cluster"
+	input.target.access == "readonly"
+}
 
 # --- Helpers ---
 
@@ -118,6 +132,24 @@ namespace_prefixes contains ns if {
 	matches := regex.find_all_string_submatch_n(group_namespace_regex, g, 1)
 	count(matches) > 0
 	ns := lower(matches[0][1])
+}
+
+# Prefix match for application roles: "space.teamA" grants access to "teama", "teama-*".
+app_namespace_allowed if {
+	some ns in app_namespace_prefixes
+	ns == input.target.namespace
+}
+
+app_namespace_allowed if {
+	some ns in app_namespace_prefixes
+	startswith(input.target.namespace, sprintf("%s-", [ns]))
+}
+
+# Set of lowercase namespace prefixes derived from "space.<name>" roles.
+app_namespace_prefixes contains ns if {
+	some r in input.caller.extensions.roles
+	startswith(r, "space.")
+	ns := lower(substring(r, count("space."), -1))
 }
 
 reason := "denied by OPA policy" if not allow

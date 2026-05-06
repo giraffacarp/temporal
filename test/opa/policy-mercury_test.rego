@@ -304,6 +304,80 @@ test_worker_namespace_write if {
 	}
 }
 
+# --- Test: Application (worker) with space.X roles ---
+
+test_app_can_write_own_namespace if {
+	allow with input as {
+		"caller": {"extensions": {"roles": ["application", "space.teamA"]}},
+		"target": {"scope": "namespace", "access": "write", "namespace": "teama"},
+		"metadata": {"is_health_check": false},
+	}
+}
+
+test_app_can_read_own_namespace if {
+	allow with input as {
+		"caller": {"extensions": {"roles": ["application", "space.teamA"]}},
+		"target": {"scope": "namespace", "access": "readonly", "namespace": "teama"},
+		"metadata": {"is_health_check": false},
+	}
+}
+
+test_app_can_access_sub_namespace if {
+	allow with input as {
+		"caller": {"extensions": {"roles": ["application", "space.teamA"]}},
+		"target": {"scope": "namespace", "access": "write", "namespace": "teama-project1"},
+		"metadata": {"is_health_check": false},
+	}
+}
+
+test_app_cannot_access_other_namespace if {
+	not allow with input as {
+		"caller": {"extensions": {"roles": ["application", "space.teamA"]}},
+		"target": {"scope": "namespace", "access": "write", "namespace": "teamb"},
+		"metadata": {"is_health_check": false},
+	}
+}
+
+test_app_cannot_admin_own_namespace if {
+	not allow with input as {
+		"caller": {"extensions": {"roles": ["application", "space.teamA"]}},
+		"target": {"scope": "namespace", "access": "admin", "namespace": "teama"},
+		"metadata": {"is_health_check": false},
+	}
+}
+
+test_app_can_cluster_read if {
+	allow with input as {
+		"caller": {"extensions": {"roles": ["application", "space.teamA"]}},
+		"target": {"scope": "cluster", "access": "readonly", "namespace": ""},
+		"metadata": {"is_health_check": false},
+	}
+}
+
+test_app_cannot_cluster_write if {
+	not allow with input as {
+		"caller": {"extensions": {"roles": ["application", "space.teamA"]}},
+		"target": {"scope": "cluster", "access": "write", "namespace": ""},
+		"metadata": {"is_health_check": false},
+	}
+}
+
+test_app_multi_space_roles if {
+	allow with input as {
+		"caller": {"extensions": {"roles": ["application", "space.teamA", "space.teamB"]}},
+		"target": {"scope": "namespace", "access": "write", "namespace": "teamb"},
+		"metadata": {"is_health_check": false},
+	}
+}
+
+test_app_no_partial_match if {
+	not allow with input as {
+		"caller": {"extensions": {"roles": ["application", "space.teamA"]}},
+		"target": {"scope": "namespace", "access": "write", "namespace": "teamax"},
+		"metadata": {"is_health_check": false},
+	}
+}
+
 # --- Test: ID token without scp but with roles is allowed ---
 
 test_no_scp_with_roles_allowed if {

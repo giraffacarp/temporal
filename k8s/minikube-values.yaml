@@ -7,7 +7,7 @@ shims:
 server:
   image:
     repository: oci.dev.registry.nimbusplane.io/mercury/oci-images/temporal-server
-    tag: "v1.29.4"
+    tag: "v1.31.0"
     pullPolicy: Never
   replicaCount: 1
   securityContext:
@@ -77,5 +77,5 @@ admintools:
   enabled: true
   image:
     repository: dhi.io/temporalio-admin-tools
-    tag: "1.29"
+    tag: "1.31"
     pullPolicy: Never

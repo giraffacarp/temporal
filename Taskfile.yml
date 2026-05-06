@@ -3,10 +3,10 @@ version: "3"
 vars:
   PROFILE: temporal-test
   NAMESPACE: temporal
-  CHART_VERSION: 1.0.0-rc.3
+  CHART_VERSION: 1.2.0
   SERVER_IMAGE: oci.dev.registry.nimbusplane.io/mercury/oci-images/temporal-server
-  SERVER_TAG: v1.29.4
-  ADMIN_IMAGE: dhi.io/temporalio-admin-tools:1.29
+  SERVER_TAG: v1.31.0
+  ADMIN_IMAGE: dhi.io/temporalio-admin-tools:1.31
   UI_IMAGE: dhi.io/temporalio-ui:2.48
   KUBECONTEXT: "{{.PROFILE}}"
 
@@ -99,7 +99,7 @@ tasks:
     desc: Install Temporal via Helm chart
     cmds:
       - helm upgrade --install temporal temporal/temporal
-          --version {{.CHART_VERSION}} --devel
+          --version {{.CHART_VERSION}}
           -n {{.NAMESPACE}} --kube-context {{.KUBECONTEXT}}
           -f k8s/minikube-values.yaml
           --wait --timeout 5m
