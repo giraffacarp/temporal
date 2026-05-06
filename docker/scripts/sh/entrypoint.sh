@@ -1,15 +1,10 @@
 #!/bin/sh
 set -eu
 
-# Compat shim: translate TEMPORAL_SERVER_CONFIG_FILE_PATH (v1.30+ chart) into
-# TEMPORAL_ROOT + TEMPORAL_CONFIG_DIR + TEMPORAL_ENVIRONMENT (v1.29 server).
-if [ -n "${TEMPORAL_SERVER_CONFIG_FILE_PATH:-}" ]; then
-    config_dir=$(dirname "$TEMPORAL_SERVER_CONFIG_FILE_PATH")
-    config_file=$(basename "$TEMPORAL_SERVER_CONFIG_FILE_PATH" .yaml)
-    export TEMPORAL_ROOT=""
-    export TEMPORAL_CONFIG_DIR="$config_dir"
-    export TEMPORAL_ENVIRONMENT="$config_file"
-fi
+# v1.31 server natively reads TEMPORAL_SERVER_CONFIG_FILE_PATH (via --config-file).
+# Setting the legacy TEMPORAL_ROOT/TEMPORAL_CONFIG_DIR/TEMPORAL_ENVIRONMENT alongside
+# triggers "can not use --config, --env, --zone, or --root with --config-file".
+# Leave TEMPORAL_SERVER_CONFIG_FILE_PATH alone; the binary picks it up.
 
 # Build --service flags from SERVICES or TEMPORAL_SERVICES env var
 SERVICE_FLAGS=""
