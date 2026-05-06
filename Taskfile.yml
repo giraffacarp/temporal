@@ -6,7 +6,7 @@ vars:
   CHART_VERSION: 1.2.0
   SERVER_IMAGE: oci.dev.registry.nimbusplane.io/mercury/oci-images/temporal-server
   SERVER_TAG: v1.31.0
-  ADMIN_IMAGE: dhi.io/temporalio-admin-tools:1.31
+  ADMIN_IMAGE: dhi.io/temporalio-admin-tools:1.29
   UI_IMAGE: dhi.io/temporalio-ui:2.48
   KUBECONTEXT: "{{.PROFILE}}"
 

@@ -134,7 +134,7 @@ Temporal requires two PostgreSQL databases: `temporal` (execution data) and `tem
 
 - **Chart**: `temporal/temporal` v1.2.0
 - **Internal-frontend**: enabled via `server.internal-frontend.enabled: true` (NOT `server.services.internal-frontend.enabled`)
-- **Admin-tools image**: `dhi.io/temporalio-admin-tools:1.31` (upstream, not custom-built)
+- **Admin-tools image**: `dhi.io/temporalio-admin-tools:1.29` (upstream, not custom-built — Chainguard's `dhi.io` does not yet publish 1.30/1.31 tags as of 2026-05; admin-tools CLI is not version-locked to server, so 1.29 still works against v1.31 server)
 - **UI image**: `dhi.io/temporalio-ui:2.48` (upstream)
 - **Minikube values**: `k8s/minikube-values.yaml` (default), `k8s/minikube-values-mercury.yaml` (corporate JWT)
 
