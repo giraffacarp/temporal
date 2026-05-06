@@ -184,6 +184,6 @@ web:
 admintools:
   enabled: true
   image:
-    repository: dhi.io/temporalio-admin-tools
-    tag: "1.29"
+    repository: temporalio/admin-tools
+    tag: "1.31.0"
     pullPolicy: Never
