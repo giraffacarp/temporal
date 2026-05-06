@@ -134,7 +134,7 @@ Temporal requires two PostgreSQL databases: `temporal` (execution data) and `tem
 
 - **Chart**: `temporal/temporal` v1.2.0
 - **Internal-frontend**: enabled via `server.internal-frontend.enabled: true` (NOT `server.services.internal-frontend.enabled`)
-- **Admin-tools image**: `temporalio/admin-tools:1.31.0` (Docker Hub upstream, not custom-built — Chainguard's `dhi.io/temporalio-admin-tools` does not yet publish 1.30/1.31 tags as of 2026-05. We use Docker Hub here because the chart's schema-migration Job runs schema files baked into this image and v1.31 server requires schema version 1.19, which only ships in `temporalio/admin-tools:1.31.0`. `dhi.io` 1.29 ships schema 1.18 and crashes the server with "Expected version: 1.19 cannot be greater than Actual version: 1.18".)
+- **Admin-tools image**: `oci.dev.registry.nimbusplane.io/mercury/oci-images/temporal-admin-tools:1.31.0` (mirrored from Docker Hub `temporalio/admin-tools:1.31.0` via `crane copy`, not custom-built — Chainguard's `dhi.io/temporalio-admin-tools` does not yet publish 1.30/1.31 tags as of 2026-05. We mirror the upstream because the chart's schema-migration Job runs schema files baked into this image and v1.31 server requires schema version 1.19, which only ships in `temporalio/admin-tools:1.31.0`. `dhi.io` 1.29 ships schema 1.18 and crashes the server with "Expected version: 1.19 cannot be greater than Actual version: 1.18".)
 - **UI image**: `dhi.io/temporalio-ui:2.48` (upstream)
 - **Minikube values**: `k8s/minikube-values.yaml` (default), `k8s/minikube-values-mercury.yaml` (corporate JWT)
 

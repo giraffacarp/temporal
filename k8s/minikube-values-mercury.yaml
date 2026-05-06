@@ -184,6 +184,6 @@ web:
 admintools:
   enabled: true
   image:
-    repository: temporalio/admin-tools
+    repository: oci.dev.registry.nimbusplane.io/mercury/oci-images/temporal-admin-tools
     tag: "1.31.0"
     pullPolicy: Never
