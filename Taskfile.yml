@@ -73,14 +73,16 @@ tasks:
     internal: true
 
   deploy:tokens:
-    desc: Generate JWT tokens and deploy JWKS server
+    desc: Generate mercury JWT tokens and deploy JWKS server
     cmds:
-      - go run ././test/generate-test-tokens test/tokens
+      - go run ././test/generate-mercury-tokens test/tokens
       - kubectl create configmap jwks-data
           --from-file=jwks.json=test/tokens/jwks.json
           -n {{.NAMESPACE}} --context {{.KUBECONTEXT}}
           --dry-run=client -o yaml | kubectl apply -f - --context {{.KUBECONTEXT}}
       - kubectl apply -f k8s/jwks-server.yaml --context {{.KUBECONTEXT}}
+      # subPath configmap mounts don't refresh on update; restart pod to pick up new keys
+      - kubectl rollout restart deployment/jwks-server -n {{.NAMESPACE}} --context {{.KUBECONTEXT}}
       - kubectl rollout status deployment/jwks-server -n {{.NAMESPACE}} --context {{.KUBECONTEXT}} --timeout=60s
     internal: true
 
@@ -96,23 +98,23 @@ tasks:
     internal: true
 
   deploy:temporal:
-    desc: Install Temporal via Helm chart
+    desc: Install Temporal via Helm chart (mercury values)
     cmds:
       - helm upgrade --install temporal temporal/temporal
           --version {{.CHART_VERSION}}
           -n {{.NAMESPACE}} --kube-context {{.KUBECONTEXT}}
-          -f k8s/minikube-values.yaml
+          -f k8s/minikube-values-mercury.yaml
           --wait --timeout 5m
     internal: true
 
   test:integration:
-    desc: Run OPA auth integration tests against minikube
+    desc: Run mercury OPA auth integration tests against minikube
     cmds:
       - defer: { task: test:integration:cleanup }
       - kubectl rollout status deployment/temporal-frontend -n {{.NAMESPACE}} --context {{.KUBECONTEXT}} --timeout=120s
       - task: test:integration:port-forward
       - sleep 5
-      - KUBE_CONTEXT={{.KUBECONTEXT}} KUBE_NAMESPACE={{.NAMESPACE}} bash test/test-opa-auth.sh
+      - KUBE_CONTEXT={{.KUBECONTEXT}} KUBE_NAMESPACE={{.NAMESPACE}} bash test/test-opa-auth-mercury.sh
 
   test:integration:port-forward:
     desc: Port-forward frontend service

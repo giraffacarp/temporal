@@ -105,9 +105,9 @@ check "analytics user creates namespace" "deny" \
     temporal operator namespace create --address "$TEMPORAL_ADDR" --grpc-meta "authorization=Bearer $ANALYTICS_TOKEN" -n evil-ns
 
 echo ""
-echo "=== Test 9: User CANNOT update own namespace (admin API) ==="
-check "analytics user updates analytics" "deny" \
-    temporal operator namespace update --address "$TEMPORAL_ADDR" --grpc-meta "authorization=Bearer $ANALYTICS_TOKEN" -n analytics --description "should fail"
+echo "=== Test 9: User CAN update own namespace (self-service) ==="
+check "analytics user updates analytics" "allow" \
+    temporal operator namespace update --address "$TEMPORAL_ADDR" --grpc-meta "authorization=Bearer $ANALYTICS_TOKEN" -n analytics --description "self-service update"
 
 echo ""
 echo "=== Test 10: User with no matching group denied namespace access ==="
@@ -120,8 +120,8 @@ check "no-group user lists namespaces" "allow" \
     temporal operator namespace list --address "$TEMPORAL_ADDR" --grpc-meta "authorization=Bearer $NO_GROUP_TOKEN"
 
 echo ""
-echo "=== Test 12: Worker token denied (not yet supported) ==="
-check "worker lists namespaces" "deny" \
+echo "=== Test 12: Worker token can list namespaces (cluster read) ==="
+check "worker lists namespaces" "allow" \
     temporal operator namespace list --address "$TEMPORAL_ADDR" --grpc-meta "authorization=Bearer $WORKER_TOKEN"
 
 echo ""
@@ -139,12 +139,12 @@ if [ -n "$sample" ]; then
     if echo "$sample" | grep -q '/Users/\|/home/\|/root/'; then
         echo "FAIL (local filesystem paths found in logs)"
         echo "    sample:"
-        echo "$sample" | grep '/Users/\|/home/\|/root/' | head -3 | sed 's/^/    /'
+        echo "$sample" | grep '/Users/\|/home/\|/root/' | sed -n '1,3p' | sed 's/^/    /'
         fail=$((fail + 1))
     else
         echo "PASS (paths are trimmed - no absolute local paths)"
         echo "    sample:"
-        echo "$sample" | head -3 | sed 's/^/    /'
+        echo "$sample" | sed -n '1,3p' | sed 's/^/    /'
         pass=$((pass + 1))
     fi
 else
